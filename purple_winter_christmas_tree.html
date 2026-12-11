@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Winter Christmas Tree</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#100b20}
+  canvas{display:block}
+  #caption{
+    position:fixed;bottom:5.5vh;left:0;right:0;text-align:center;
+    color:#f4fff7;font:italic clamp(22px,3vw,36px) Georgia,serif;
+    text-shadow:0 0 10px #b9ffe0,0 0 24px #64e8ae;pointer-events:none
+  }
+  #tip{
+    position:fixed;top:16px;left:0;right:0;text-align:center;
+    color:#eadbffcc;font:12px system-ui,sans-serif;letter-spacing:1px;
+    pointer-events:none
+  }
+  #pause{
+    position:fixed;right:18px;bottom:18px;padding:9px 15px;border-radius:22px;
+    color:#fff4ff;background:#28143bbb;border:1px solid #d8a7ff88;
+    cursor:pointer;backdrop-filter:blur(8px)
+  }
+</style>
+</head>
+<body>
+<div id="tip">DRAG TO ROTATE · SCROLL TO ZOOM · DOUBLE-CLICK TO RESET</div>
+<div id="caption">Merry Christmas</div>
+<button id="pause">Pause Rotation</button>
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x100b20);
+scene.fog=new THREE.FogExp2(0x100b20,0.018);
+
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,120);
+camera.position.set(0,5.3,17);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.25;
+document.body.appendChild(renderer.domElement);
+
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;
+controls.dampingFactor=.05;
+controls.minDistance=9;
+controls.maxDistance=27;
+controls.target.set(0,4.1,0);
+controls.autoRotate=true;
+controls.autoRotateSpeed=.55;
+
+scene.add(new THREE.HemisphereLight(0xe8d7ff,0x21143b,1.5));
+const moonLight=new THREE.DirectionalLight(0xe5d5ff,2.25);
+moonLight.position.set(-5,10,7);scene.add(moonLight);
+const greenGlow=new THREE.PointLight(0xa855f7,42,19);
+greenGlow.position.set(0,5,2);scene.add(greenGlow);
+const warmGlow=new THREE.PointLight(0xd8a7ff,30,15);
+warmGlow.position.set(3,3,4);scene.add(warmGlow);
+
+const tree=new THREE.Group();scene.add(tree);
+const rand=(a,b)=>a+Math.random()*(b-a);
+const TAU=Math.PI*2;
+
+function particleCloud(points,color,size,opacity=1){
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+ const m=new THREE.PointsMaterial({color,size,transparent:true,opacity,
+   depthWrite:false,blending:THREE.AdditiveBlending,sizeAttenuation:true});
+ const p=new THREE.Points(g,m);tree.add(p);return p;
+}
+
+// Main evergreen silhouette: many small needle-like green particles,
+// arranged in overlapping bough layers rather than a smooth pink cone.
+const foliage=[];
+const greens=[0x0b6b3a,0x138b4b,0x20a85b,0x42c878,0x07512f];
+for(let layer=0;layer<7;layer++){
+ const top=.55+layer*1.08;
+ const bottom=top+1.65;
+ const maxR=3.35-layer*.37;
+ const pts=[];
+ const count=2600;
+ for(let i=0;i<count;i++){
+   const y=rand(top,bottom);
+   const u=(y-top)/(bottom-top);
+   const envelope=maxR*(1-u*.76);
+   const a=rand(0,TAU);
+   // Irregular, outward-pointing boughs give the tree a leafy silhouette.
+   const r=envelope*Math.sqrt(rand(.12,1));
+   const jag=rand(-.24,.24);
+   const x=Math.cos(a)*(r+jag);
+   const z=Math.sin(a)*(r+jag);
+   pts.push(x,y,z);
+ }
+ foliage.push(particleCloud(pts,greens[layer%greens.length],.075,.9));
+}
+
+// Fine bright green needles scattered over the branch edges.
+let needles=[];
+for(let i=0;i<8500;i++){
+ const y=rand(.35,8.35),h=y/8.8;
+ const edge=(1-h)*3.3;
+ const a=rand(0,TAU),r=edge*rand(.62,1.12);
+ needles.push(Math.cos(a)*r,y,Math.sin(a)*r);
+}
+particleCloud(needles,0x65e99a,.035,.78);
+
+// Trunk made of warm brown particles, partly visible below branches.
+let trunk=[];
+for(let i=0;i<900;i++){
+ const a=rand(0,TAU),r=rand(.12,.3),y=rand(-.15,1.5);
+ trunk.push(Math.cos(a)*r,y,Math.sin(a)*r);
+}
+particleCloud(trunk,0x8a5734,.055,.8);
+
+// Snowy branch tips: tiny white flecks across the green tree.
+let branchSnow=[];
+for(let i=0;i<2100;i++){
+ const y=rand(.5,8.2),h=y/8.8;
+ const r=(1-h)*3.2*rand(.72,1.04),a=rand(0,TAU);
+ branchSnow.push(Math.cos(a)*r,y,Math.sin(a)*r);
+}
+particleCloud(branchSnow,0xeaffff,.035,.8);
+
+// Garland spiraling down the tree, subtle warm golden lights.
+let garland=[];
+for(let i=0;i<3200;i++){
+ const t=i/3199,y=.55+t*7.8,a=t*TAU*6.2;
+ const r=(1-t)*3.25+.12;
+ garland.push(Math.cos(a)*r,y,Math.sin(a)*r);
+}
+particleCloud(garland,0xd8a7ff,.05,.98);
+
+// Ornaments placed at different heights.
+for(let i=0;i<28;i++){
+ const t=(i+.5)/28,y=.8+t*7.2,r=(1-t)*3.12;
+ const a=i*2.399;
+ const colors=[0xd8a7ff,0xa855f7,0xf0c8ff,0x8b5cf6];
+ const ball=new THREE.Mesh(new THREE.SphereGeometry(.085,14,14),
+  new THREE.MeshStandardMaterial({color:colors[i%4],metalness:.35,roughness:.25,
+    emissive:colors[i%4],emissiveIntensity:.28}));
+ ball.position.set(Math.cos(a)*r,y,Math.sin(a)*r);tree.add(ball);
+}
+
+// Glowing star at the top.
+const star=new THREE.Group();star.position.y=9.05;tree.add(star);
+const starShape=new THREE.Shape();
+for(let i=0;i<10;i++){
+ const a=Math.PI/2+i*Math.PI/5,r=i%2===0?.48:.21;
+ const x=Math.cos(a)*r,y=Math.sin(a)*r;
+ if(i===0)starShape.moveTo(x,y);else starShape.lineTo(x,y);
+}
+starShape.closePath();
+const starMesh=new THREE.Mesh(new THREE.ShapeGeometry(starShape),
+ new THREE.MeshBasicMaterial({color:0xf2d6ff,side:THREE.DoubleSide}));
+star.add(starMesh);
+const starGlow=new THREE.PointLight(0xc084fc,34,9);starGlow.position.set(0,0,1);star.add(starGlow);
+
+// Snow falling in front of and behind the tree.
+const snowCount=5200;
+const snowPos=new Float32Array(snowCount*3);
+const snowData=[];
+for(let i=0;i<snowCount;i++){
+ const x=rand(-13,13),y=rand(-3,13),z=rand(-10,8);
+ snowPos[i*3]=x;snowPos[i*3+1]=y;snowPos[i*3+2]=z;
+ snowData.push({x,y,z,speed:rand(.7,2.3),drift:rand(.15,.8),phase:rand(0,TAU)});
+}
+const snowGeo=new THREE.BufferGeometry();
+snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPos,3));
+const snowMat=new THREE.PointsMaterial({color:0xf4fbff,size:.055,transparent:true,
+ opacity:.92,depthWrite:false,blending:THREE.AdditiveBlending});
+const snow=new THREE.Points(snowGeo,snowMat);scene.add(snow);
+
+// A second layer of larger, softly glowing snowflakes for depth.
+const bigSnowCount=240;
+const bigPos=new Float32Array(bigSnowCount*3);
+const bigData=[];
+for(let i=0;i<bigSnowCount;i++){
+ const x=rand(-13,13),y=rand(-3,13),z=rand(-8,7);
+ bigPos.set([x,y,z],i*3);bigData.push({x,y,z,speed:rand(.45,1.15),phase:rand(0,TAU)});
+}
+const bigGeo=new THREE.BufferGeometry();
+bigGeo.setAttribute('position',new THREE.BufferAttribute(bigPos,3));
+const bigSnow=new THREE.Points(bigGeo,new THREE.PointsMaterial({
+ color:0xffffff,size:.105,transparent:true,opacity:.85,depthWrite:false,
+ blending:THREE.AdditiveBlending
+}));scene.add(bigSnow);
+
+// Ground snow made from a low, faint particle field.
+let ground=[];
+for(let i=0;i<2600;i++){
+ const a=rand(0,TAU),r=rand(2.5,11);
+ ground.push(Math.cos(a)*r,-.35+rand(-.08,.08),Math.sin(a)*r);
+}
+const groundGeo=new THREE.BufferGeometry();
+groundGeo.setAttribute('position',new THREE.Float32BufferAttribute(ground,3));
+scene.add(new THREE.Points(groundGeo,new THREE.PointsMaterial({
+ color:0xdcc8ff,size:.045,transparent:true,opacity:.55,depthWrite:false
+})));
+
+// Distant winter stars.
+let sky=[];
+for(let i=0;i<1300;i++)sky.push(rand(-35,35),rand(-12,22),rand(-30,-12));
+const skyGeo=new THREE.BufferGeometry();
+skyGeo.setAttribute('position',new THREE.Float32BufferAttribute(sky,3));
+scene.add(new THREE.Points(skyGeo,new THREE.PointsMaterial({
+ color:0xd9c2ff,size:.035,transparent:true,opacity:.7
+})));
+
+let auto=true;
+document.getElementById('pause').onclick=()=>{
+ auto=!auto;controls.autoRotate=auto;
+ document.getElementById('pause').textContent=auto?'Pause Rotation':'Resume Rotation';
+};
+renderer.domElement.addEventListener('dblclick',()=>{
+ camera.position.set(0,5.3,17);controls.target.set(0,4.1,0);controls.update();
+});
+
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const t=clock.getElapsedTime();
+ controls.update();
+ tree.rotation.y+=.001;
+ star.rotation.y=Math.sin(t*.7)*.16;
+ star.scale.setScalar(1+.06*Math.sin(t*3));
+ // Animate snowfall with a gentle sideways breeze.
+ const p=snowGeo.attributes.position.array;
+ for(let i=0;i<snowCount;i++){
+  const s=snowData[i];
+  p[i*3]=s.x+Math.sin(t*.65+s.phase)*s.drift;
+  p[i*3+1]=((s.y-t*s.speed+3)%16+16)%16-3;
+  p[i*3+2]=s.z;
+ }
+ snowGeo.attributes.position.needsUpdate=true;
+ const q=bigGeo.attributes.position.array;
+ for(let i=0;i<bigSnowCount;i++){
+  const s=bigData[i];
+  q[i*3]=s.x+Math.sin(t*.45+s.phase)*.5;
+  q[i*3+1]=((s.y-t*s.speed+3)%16+16)%16-3;
+  q[i*3+2]=s.z;
+ }
+ bigGeo.attributes.position.needsUpdate=true;
+ greenGlow.intensity=30+7*Math.sin(t*1.8);
+ warmGlow.intensity=20+5*Math.sin(t*2.2);
+ renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
